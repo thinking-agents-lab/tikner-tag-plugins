@@ -1,0 +1,7 @@
+{
+  "name": "jira",
+  "version": "1.0.0",
+  "description": "Access Jira issues, sprints, and comments — search with JQL, create, and transition issues.",
+  "author": { "name": "Thinking Agents Lab" },
+  "homepage": "https://github.com/thinking-agents-lab/tikner-tag-plugins"
+}
