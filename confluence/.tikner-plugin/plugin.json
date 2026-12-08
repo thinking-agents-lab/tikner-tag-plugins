@@ -1,0 +1,7 @@
+{
+  "name": "confluence",
+  "version": "1.0.0",
+  "description": "Access Confluence pages, spaces, and comments — search, read, create, and update content.",
+  "author": { "name": "Thinking Agents Lab" },
+  "homepage": "https://github.com/thinking-agents-lab/tikner-tag-plugins"
+}
