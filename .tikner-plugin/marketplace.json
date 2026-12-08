@@ -1,0 +1,58 @@
+{
+  "name": "tikner-tag-plugins",
+  "description": "Plugins that connect Tikner Tag to common SaaS services, plus charting and configuration helpers.",
+  "owner": {
+    "name": "Thinking Agents Lab"
+  },
+  "plugins": [
+    {
+      "name": "bigquery",
+      "displayName": "Google BigQuery",
+      "source": "./bigquery",
+      "description": "Access Google BigQuery datasets and tables — run SQL, fetch schemas, and manage jobs.",
+      "category": "data"
+    },
+    {
+      "name": "confluence",
+      "displayName": "Confluence",
+      "source": "./confluence",
+      "description": "Access Confluence pages, spaces, and comments — search, read, create, and update content.",
+      "category": "project-management"
+    },
+    {
+      "name": "datadog",
+      "displayName": "Datadog",
+      "source": "./datadog",
+      "description": "Access Datadog logs, metrics, monitors, dashboards, SLOs, events, traces, and incidents.",
+      "category": "observability"
+    },
+    {
+      "name": "google-drive",
+      "displayName": "Google Drive",
+      "source": "./google-drive",
+      "description": "Access Google Drive files and folders — search, read, upload, share, and export Docs and Sheets.",
+      "category": "productivity"
+    },
+    {
+      "name": "grafana",
+      "displayName": "Grafana",
+      "source": "./grafana",
+      "description": "Access Grafana dashboards, datasource queries, alerts, annotations, and folders.",
+      "category": "observability"
+    },
+    {
+      "name": "jira",
+      "displayName": "Jira",
+      "source": "./jira",
+      "description": "Access Jira issues, sprints, and comments — search with JQL, create, and transition issues.",
+      "category": "project-management"
+    },
+    {
+      "name": "salesforce",
+      "displayName": "Salesforce",
+      "source": "./salesforce",
+      "description": "Access Salesforce records — run SOQL queries, create, read, update, and delete objects.",
+      "category": "crm"
+    }
+  ]
+}
