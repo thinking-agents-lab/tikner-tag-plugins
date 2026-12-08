@@ -1,0 +1,7 @@
+{
+  "name": "salesforce",
+  "version": "1.0.0",
+  "description": "Access Salesforce records — run SOQL queries, create, read, update, and delete objects.",
+  "author": { "name": "Thinking Agents Lab" },
+  "homepage": "https://github.com/thinking-agents-lab/tikner-tag-plugins"
+}
