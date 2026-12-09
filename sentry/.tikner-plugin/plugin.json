@@ -1,0 +1,7 @@
+{
+  "name": "sentry",
+  "version": "1.0.0",
+  "description": "Access Sentry issues, events, projects, releases, and stats.",
+  "author": { "name": "Thinking Agents Lab" },
+  "homepage": "https://github.com/thinking-agents-lab/tikner-tag-plugins"
+}
