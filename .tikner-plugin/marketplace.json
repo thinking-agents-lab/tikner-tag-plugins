@@ -6,6 +6,13 @@
   },
   "plugins": [
     {
+      "name": "asana",
+      "displayName": "Asana",
+      "source": "./asana",
+      "description": "Access Asana tasks, projects, sections, and comments — list, search, create, and update.",
+      "category": "project-management"
+    },
+    {
       "name": "bigquery",
       "displayName": "Google BigQuery",
       "source": "./bigquery",
@@ -48,11 +55,32 @@
       "category": "project-management"
     },
     {
+      "name": "redshift",
+      "displayName": "Amazon Redshift",
+      "source": "./redshift",
+      "description": "Access Amazon Redshift — run SQL queries, poll results, and browse schemas and tables.",
+      "category": "data"
+    },
+    {
       "name": "salesforce",
       "displayName": "Salesforce",
       "source": "./salesforce",
       "description": "Access Salesforce records — run SOQL queries, create, read, update, and delete objects.",
       "category": "crm"
+    },
+    {
+      "name": "sentry",
+      "displayName": "Sentry",
+      "source": "./sentry",
+      "description": "Access Sentry issues, events, projects, releases, and stats.",
+      "category": "observability"
+    },
+    {
+      "name": "snowflake",
+      "displayName": "Snowflake",
+      "source": "./snowflake",
+      "description": "Access Snowflake — run SQL statements, poll and fetch results, and browse warehouses.",
+      "category": "data"
     }
   ]
 }
