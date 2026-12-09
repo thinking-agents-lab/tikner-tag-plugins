@@ -1,0 +1,7 @@
+{
+  "name": "asana",
+  "version": "1.0.0",
+  "description": "Access Asana tasks, projects, sections, and comments — list, search, create, and update.",
+  "author": { "name": "Thinking Agents Lab" },
+  "homepage": "https://github.com/thinking-agents-lab/tikner-tag-plugins"
+}
