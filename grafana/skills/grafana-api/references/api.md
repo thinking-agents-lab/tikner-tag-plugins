@@ -16,6 +16,6 @@ Kubernetes-style resource APIs under `/apis/<group>.grafana.app/...`, but the le
 being disabled and remain fully operative — everything below works on current Grafana Cloud and
 self-hosted instances. The unified-alerting provisioning endpoints are under
 `/api/v1/provisioning/`. The Alertmanager-compatible endpoints are under
-`/api/alertmanager/{am_name}/api/v2/`. The Prometheus-compatible read endpoints (for rule *state*)
+`/api/alertmanager/{am_name}/api/v2/`. The Prometheus-compatible read endpoints (for rule _state_)
 are under `/api/prometheus/{am_name}/api/v1/`. `{am_name}` is `grafana` for the built-in
 Alertmanager, or the datasource UID of an external one.
