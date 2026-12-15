@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Copyright 2026 Thinking Agents Lab, PCP
 # SPDX-License-Identifier: Apache-2.0
-# add a footer comment to a confluence cloud page via the v2 rest api. 
+# add a footer comment to a confluence cloud page via the v2 rest api. supports plain text
+# (auto-wrapped in <p>) or raw storage-format xhtml. prints the new comment id on stdout.
 
 set -euo pipefail
 
@@ -16,7 +17,7 @@ usage:
 options:
   --storage        treat the comment body as storage-format xhtml (default: plain text
                    auto-wrapped in <p> tags)
-  --parent ID      reply to an existing comment (creates a child comment)
+  --parent ID      reply to an existing comment (creates a nested/child comment)
   --json           emit the full api response as json on stdout instead of just the id
   -h, --help       show this help
 
@@ -85,11 +86,8 @@ if [ -z "${BODY_TEXT//[[:space:]]/}" ]; then err "comment text is empty"; exit 1
 
 # wrap plain text in <p> unless --storage was given
 if [ "$AS_STORAGE" = false ]; then
-  # escape html special chars in plain text
-  BODY_TEXT="${BODY_TEXT//&/&amp;}"
-  BODY_TEXT="${BODY_TEXT//</&lt;}"
-  BODY_TEXT="${BODY_TEXT//>/&gt;}"
-  BODY_TEXT="<p>${BODY_TEXT}</p>"
+  # escape html special chars with jq: in bash 5.2+, & in a ${var//x/y} replacement is the matched text
+  BODY_TEXT="<p>$(jq -rn --arg text "$BODY_TEXT" '$text | @html')</p>"
 fi
 
 cf_api() {
@@ -110,16 +108,16 @@ cf_check_error() {
   fi
 }
 
-# build the json payload with jq 
+# build the json payload with jq so the body is properly escaped
 PAYLOAD="$(jq -nc --arg pid "$PAGE_ID" --arg body "$BODY_TEXT" --arg parent "$PARENT_ID" '
   {
-    pageId: $pid,
     body: {
       representation: "storage",
       value: $body
     }
   }
-  + (if $parent != "" then {parentCommentId: $parent} else {} end)
+  # the api takes one or the other, never both
+  + (if $parent != "" then {parentCommentId: $parent} else {pageId: $pid} end)
 ')"
 
 RESP="$(cf_api -X POST "${BASE}/api/v2/footer-comments" -d "$PAYLOAD")"

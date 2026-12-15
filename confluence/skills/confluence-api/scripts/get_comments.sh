@@ -128,12 +128,12 @@ fetch_comments() {
     if [ "$AS_JSON" = true ]; then
       jq -c --argjson take "$take" --arg fmt "$BODY_FORMAT" --arg ctype "$type" '
         .results[:$take][]?
-        | {id, type: $ctype, authorId: (.authorId // ""), created: (.createdAt // ""),
+        | {id, type: $ctype, authorId: (.version.authorId // ""), created: (.version.createdAt // ""),
            body: (.body[$fmt].value // "")}' <<<"$resp"
     else
       jq -r --argjson take "$take" --arg fmt "$BODY_FORMAT" --arg ctype "$type" '
         .results[:$take][]?
-        | [(.id // ""), $ctype, (.authorId // ""), (.createdAt // ""),
+        | [(.id // ""), $ctype, (.version.authorId // ""), (.version.createdAt // ""),
            ((.body[$fmt].value // "") | gsub("<[^>]*>"; "") | .[:120])]
         | @tsv' <<<"$resp"
     fi
