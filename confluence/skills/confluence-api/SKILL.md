@@ -31,8 +31,8 @@ search for it with `cql_search.sh`.
 |---|---|
 | Search pages, blog posts, attachments with CQL | `cql_search.sh [--space KEY] 'CQL'` |
 | Read a page (`--blogpost` for a blog post) | `read_page.sh [--text \| --format storage] ID` |
-| Create a page or blog post | `write_page.sh --space KEY --title T [--parent ID] --body-file F` |
-| Update a page or blog post | `write_page.sh --page ID [--append \| --prepend \| --replace] --body-file F` |
+| Create a page or blog post | `write_page.sh --space KEY --title T [--parent ID] --body XHTML` (or `--body-file F`) |
+| Update a page or blog post | `write_page.sh --page ID [--append \| --prepend \| --replace] --body XHTML` (or `--body-file F`) |
 | List comments | `get_comments.sh [--type footer\|inline] ID` |
 | Add a comment at the bottom of a page | `add_comment.sh ID 'text'` |
 | Reply to a comment | `add_comment.sh --parent COMMENT_ID ID 'text'` |
@@ -59,14 +59,14 @@ bash scripts/read_page.sh --text 123456
 
 **Change a page**: read it first, then write. `--append` and `--prepend` keep the current body.
 `--replace` overwrites it, so use it only when the user asked to rewrite the page. The body is
-storage-format xhtml (`<p>`, `<h2>`, `<ul><li>`, `<table>`), written to a file under
-`$CONFLUENCE_BODY_DIR` (default `$TMPDIR` or `/tmp`).
+storage-format xhtml (`<p>`, `<h2>`, `<ul><li>`, `<table>`). Pass it with `--body`, as one
+argument: the command is then a single `bash scripts/...` call, with no file and no redirection,
+which is what a permission rule like `Bash(bash:*)` allows. For a body too long for one argument,
+`--body-file` reads a file under `$CONFLUENCE_BODY_DIR` (default `$TMPDIR` or `/tmp`).
 
 ```bash
-cat > /tmp/section.html <<'HTML'
-<h2>Rollback</h2><p>Run the previous release tag.</p>
-HTML
-bash scripts/write_page.sh --page 123456 --append --body-file /tmp/section.html --message "add rollback"
+bash scripts/write_page.sh --page 123456 --append --message "add rollback" \
+  --body '<h2>Rollback</h2><p>Run the previous release tag.</p>'
 ```
 
 **Review a page with comments**: use an inline comment for a remark on specific words, and a

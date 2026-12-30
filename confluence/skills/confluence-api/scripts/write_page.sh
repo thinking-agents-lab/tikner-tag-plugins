@@ -17,8 +17,9 @@ usage:
   add --blogpost to either form to update or create a blog post instead of a page
 
 body (storage xhtml by default; one of):
+  --body XHTML               the body itself, as one argument (no file, no redirection)
   --body-file PATH           read the body from PATH
-  (stdin)                    read the body from stdin when --body-file is not given
+  (stdin)                    read the body from stdin when neither is given
 
 mode (update only; default is replace):
   --replace                  overwrite the page body with the supplied body (default)
@@ -65,6 +66,7 @@ SPACE_KEY=""
 TITLE=""
 PARENT_ID=""
 BODY_FILE=""
+unset BODY_TEXT  # set only by --body, never inherited
 REPR="storage"
 MODE="replace"
 MESSAGE=""
@@ -83,6 +85,9 @@ while [ $# -gt 0 ]; do
     --parent)
       PARENT_ID="${2:-}"; shift 2
       case "$PARENT_ID" in ''|*[!0-9]*) err "--parent needs a numeric id"; exit 1 ;; esac ;;
+    --body)
+      [ $# -ge 2 ] || { err "--body needs the body as its value"; exit 1; }
+      BODY_TEXT="$2"; shift 2 ;;  # unset until given: --body '' is an empty body, not stdin
     --body-file)
       BODY_FILE="${2:-}"; shift 2
       [ -r "$BODY_FILE" ] || { err "--body-file '$BODY_FILE' is not readable"; exit 1; }
@@ -132,13 +137,19 @@ if [ "$MODE" != "replace" ] && [ "$REPR" != "storage" ]; then
   err "--append/--prepend only work with --representation storage"; exit 1
 fi
 
+if [ -n "${BODY_TEXT+x}" ] && [ -n "$BODY_FILE" ]; then
+  err "pass one of --body or --body-file, not both"; exit 1
+fi
+
 # read the supplied body once; jq --arg handles all xhtml/json escaping
-if [ -n "$BODY_FILE" ]; then
+if [ -n "${BODY_TEXT+x}" ]; then
+  NEW_BODY="$BODY_TEXT"
+elif [ -n "$BODY_FILE" ]; then
   NEW_BODY="$(cat -- "$BODY_FILE")"
 elif [ ! -t 0 ]; then
   NEW_BODY="$(cat)"
 else
-  err "no body supplied (use --body-file or pipe it on stdin)"; exit 1
+  err "no body supplied (use --body, --body-file or pipe it on stdin)"; exit 1
 fi
 [ -n "${NEW_BODY//[[:space:]]/}" ] || { err "body is empty"; exit 1; }
 
