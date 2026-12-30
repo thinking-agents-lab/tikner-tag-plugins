@@ -33,7 +33,7 @@ search for it with `cql_search.sh`.
 | Read a page (`--blogpost` for a blog post) | `read_page.sh [--text \| --format storage] ID` |
 | Create a page or blog post | `write_page.sh --space KEY --title T [--parent ID] --body XHTML` (or `--body-file F`) |
 | Update a page or blog post | `write_page.sh --page ID [--append \| --prepend \| --replace] --body XHTML` (or `--body-file F`) |
-| List comments | `get_comments.sh [--type footer\|inline] ID` |
+| List comments, with their status (open, resolved, reopened) and the words an inline comment is on | `get_comments.sh [--type footer\|inline] ID` |
 | Add a comment at the bottom of a page | `add_comment.sh ID 'text'` |
 | Reply to a comment | `add_comment.sh --parent COMMENT_ID ID 'text'` |
 | Comment on a passage of the page | `add_inline_comment.sh --text 'words on the page' ID 'text'` |
@@ -72,7 +72,8 @@ bash scripts/write_page.sh --page 123456 --append --message "add rollback" \
 **Review a page with comments**: use an inline comment for a remark on specific words, and a
 footer comment for the page as a whole. For an inline comment, `--text` must be copied exactly
 as the reader sees it (read the page with `read_page.sh --text` first). If the words appear
-more than once, pick one with `--match N`.
+more than once, pick one with `--match N`. `get_comments.sh` shows each comment's status, so
+the open ones are those with `open` or `reopened`.
 
 ```bash
 bash scripts/add_inline_comment.sh --text 'every night' 123456 'Which time zone?'

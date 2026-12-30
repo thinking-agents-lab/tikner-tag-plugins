@@ -29,8 +29,10 @@ environment:
   ATLASSIAN_API_TOKEN  basic-auth token; injected by the runtime, placeholder default is fine
 
 output:
-  tsv (id, type, authorId, created, bodyExcerpt: text, entities decoded) by default, or jsonl
-  with --json (the body as confluence stores it).
+  tsv (id, type, status, authorId, created, selection, bodyExcerpt) by default, or jsonl with
+  --json. status is open, resolved or reopened; selection is the words an inline comment is
+  pinned to (empty for a footer comment); the excerpt is text, entities decoded, while --json
+  keeps the body as confluence stores it.
   count goes to stderr.
 
 exit codes:
@@ -185,7 +187,9 @@ fetch_comments() {
     if [ "$AS_JSON" = true ]; then
       jq -c --argjson take "$take" --arg fmt "$BODY_FORMAT" --arg ctype "$type" '
         .results[:$take][]?
-        | {id, type: $ctype, authorId: (.version.authorId // ""), created: (.version.createdAt // ""),
+        | {id, type: $ctype, status: (.resolutionStatus // ""), authorId: (.version.authorId // ""),
+           created: (.version.createdAt // ""),
+           selection: (.properties.inlineOriginalSelection // .properties["inline-original-selection"] // ""),
            body: (.body[$fmt].value // "")}' <<<"$resp"
     else
       # the excerpt is text: tags stripped, entities decoded (&eacute; &#233; &#xE9; -> é) in one
@@ -201,7 +205,8 @@ fetch_comments() {
                           | if $c > 0 and $c <= 1114111 and ($c < 55296 or $c > 57343)
                             then [$c] | implode else "&" + .n + ";" end);
         .results[:$take][]?
-        | [(.id // ""), $ctype, (.version.authorId // ""), (.version.createdAt // ""),
+        | [(.id // ""), $ctype, (.resolutionStatus // ""), (.version.authorId // ""), (.version.createdAt // ""),
+           (.properties.inlineOriginalSelection // .properties["inline-original-selection"] // ""),
            ((.body[$fmt].value // "") | gsub("<[^>]*>"; "") | decoded | .[:120])]
         | @tsv' <<<"$resp"
     fi
@@ -216,7 +221,7 @@ fetch_comments() {
 }
 
 if [ "$AS_JSON" = false ]; then
-  printf 'id\ttype\tauthorId\tcreated\tbodyExcerpt\n'
+  printf 'id\ttype\tstatus\tauthorId\tcreated\tselection\tbodyExcerpt\n'
 fi
 
 FETCHED=0
