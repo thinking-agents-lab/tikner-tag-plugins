@@ -19,12 +19,13 @@ options:
   --json           emit jsonl instead of tsv
   --limit N        stop after N total results (default 50; 0 = fetch everything)
   --body-format F  body format to request: storage (default) or view
+  --blogpost       PAGE_ID is a blog post id
   -h, --help       show this help
 
 environment:
   CONFLUENCE_BASE      https://YOURSITE.atlassian.net/wiki — required, must include /wiki
-  ATLASSIAN_EMAIL      basic-auth user
-  ATLASSIAN_API_TOKEN  basic-auth token
+  ATLASSIAN_EMAIL      basic-auth user; injected by the runtime, placeholder default is fine
+  ATLASSIAN_API_TOKEN  basic-auth token; injected by the runtime, placeholder default is fine
 
 output:
   tsv (id, type, authorId, created, bodyExcerpt) by default, or jsonl with --json.
@@ -48,6 +49,7 @@ LIMIT=50
 BODY_FORMAT="storage"
 COMMENT_TYPE="all"
 PAGE_ID=""
+KIND="pages"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -63,6 +65,7 @@ while [ $# -gt 0 ]; do
       BODY_FORMAT="${2:-}"; shift 2
       case "$BODY_FORMAT" in storage|view) ;; *)
         err "--body-format must be storage or view"; exit 1 ;; esac ;;
+    --blogpost) KIND="blogposts"; shift ;;
     -h|--help) usage; exit 0 ;;
     -*) err "unknown option: $1 (see --help)"; exit 1 ;;
     *)
@@ -82,15 +85,27 @@ cf_api() {
   curl -sS --max-time 60 -u "${EMAIL}:${TOKEN}" -H "Accept: application/json" "$@"
 }
 
+# exit with the api's own message on an error reply: the v2 "errors" list, the v1 "statusCode"
+# envelope, an empty reply, or non-json. confluence answers 404 (not 401/403) both for content
+# the user cannot see and for wrong credentials.
 cf_check_error() {
+  if [ -z "${1//[[:space:]]/}" ]; then
+    err "empty response from the api (check CONFLUENCE_BASE and the credentials)"
+    exit 1
+  fi
   if ! jq -e . >/dev/null 2>&1 <<<"$1"; then
     err "non-json response from the api:"
     printf '%s\n' "$1" | head -c 2000 >&2
     exit 1
   fi
-  if [ "$(jq -r 'type == "object" and has("errors")' <<<"$1")" = "true" ]; then
-    jq -r '.errors[0] | "confluence \(.status // "") \(.code // ""): "
-           + (.detail // .title // "unknown error")' <<<"$1" >&2
+  if [ "$(jq -r 'type == "object" and (has("errors") or has("statusCode"))' <<<"$1")" = "true" ]; then
+    jq -r 'if has("errors") then
+             (.errors[0] | "confluence \(.status // "") \(.code // ""): "
+                           + (.detail // .title // "unknown error"))
+           else
+             "confluence \(.statusCode): "
+             + (.data.errors[0].message.translation? // .message // "unknown error")
+           end' <<<"$1" >&2
     exit 1
   fi
 }
@@ -101,8 +116,8 @@ fetch_comments() {
   local type="$1"
   local endpoint
   case "$type" in
-    footer) endpoint="${BASE}/api/v2/pages/${PAGE_ID}/footer-comments" ;;
-    inline) endpoint="${BASE}/api/v2/pages/${PAGE_ID}/inline-comments" ;;
+    footer) endpoint="${BASE}/api/v2/${KIND}/${PAGE_ID}/footer-comments" ;;
+    inline) endpoint="${BASE}/api/v2/${KIND}/${PAGE_ID}/inline-comments" ;;
   esac
 
   local cursor=""

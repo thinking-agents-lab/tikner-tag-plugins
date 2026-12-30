@@ -19,12 +19,13 @@ options:
                    auto-wrapped in <p> tags)
   --parent ID      reply to an existing comment (creates a nested/child comment)
   --json           emit the full api response as json on stdout instead of just the id
+  --blogpost       PAGE_ID is a blog post id
   -h, --help       show this help
 
 environment:
   CONFLUENCE_BASE      https://YOURSITE.atlassian.net/wiki — required, must include /wiki
-  ATLASSIAN_EMAIL      basic-auth user
-  ATLASSIAN_API_TOKEN  basic-auth token
+  ATLASSIAN_EMAIL      basic-auth user; injected by the runtime, placeholder default is fine
+  ATLASSIAN_API_TOKEN  basic-auth token; injected by the runtime, placeholder default is fine
 
 output:
   the new comment's numeric id on stdout (or full json with --json).
@@ -47,6 +48,7 @@ AS_STORAGE=false
 AS_JSON=false
 PARENT_ID=""
 PAGE_ID=""
+KIND="pages"
 BODY_TEXT=""
 
 while [ $# -gt 0 ]; do
@@ -58,6 +60,7 @@ while [ $# -gt 0 ]; do
         ''|*[!0-9]*) err "--parent needs a numeric comment id"; exit 1 ;;
       esac ;;
     --json) AS_JSON=true; shift ;;
+    --blogpost) KIND="blogposts"; shift ;;
     -h|--help) usage; exit 0 ;;
     -*) err "unknown option: $1 (see --help)"; exit 1 ;;
     *)
@@ -95,21 +98,34 @@ cf_api() {
     -H "Accept: application/json" -H "Content-Type: application/json" "$@"
 }
 
+# exit with the api's own message on an error reply: the v2 "errors" list, the v1 "statusCode"
+# envelope, an empty reply, or non-json. confluence answers 404 (not 401/403) both for content
+# the user cannot see and for wrong credentials.
 cf_check_error() {
+  if [ -z "${1//[[:space:]]/}" ]; then
+    err "empty response from the api (check CONFLUENCE_BASE and the credentials)"
+    exit 1
+  fi
   if ! jq -e . >/dev/null 2>&1 <<<"$1"; then
     err "non-json response from the api:"
     printf '%s\n' "$1" | head -c 2000 >&2
     exit 1
   fi
-  if [ "$(jq -r 'type == "object" and has("errors")' <<<"$1")" = "true" ]; then
-    jq -r '.errors[0] | "confluence \(.status // "") \(.code // ""): "
-           + (.detail // .title // "unknown error")' <<<"$1" >&2
+  if [ "$(jq -r 'type == "object" and (has("errors") or has("statusCode"))' <<<"$1")" = "true" ]; then
+    jq -r 'if has("errors") then
+             (.errors[0] | "confluence \(.status // "") \(.code // ""): "
+                           + (.detail // .title // "unknown error"))
+           else
+             "confluence \(.statusCode): "
+             + (.data.errors[0].message.translation? // .message // "unknown error")
+           end' <<<"$1" >&2
     exit 1
   fi
 }
 
 # build the json payload with jq so the body is properly escaped
-PAYLOAD="$(jq -nc --arg pid "$PAGE_ID" --arg body "$BODY_TEXT" --arg parent "$PARENT_ID" '
+PAYLOAD="$(jq -nc --arg pid "$PAGE_ID" --arg body "$BODY_TEXT" --arg parent "$PARENT_ID" \
+  --arg key "$([ "$KIND" = "blogposts" ] && echo blogPostId || echo pageId)" '
   {
     body: {
       representation: "storage",
@@ -117,7 +133,7 @@ PAYLOAD="$(jq -nc --arg pid "$PAGE_ID" --arg body "$BODY_TEXT" --arg parent "$PA
     }
   }
   # the api takes one or the other, never both
-  + (if $parent != "" then {parentCommentId: $parent} else {pageId: $pid} end)
+  + (if $parent != "" then {parentCommentId: $parent} else {($key): $pid} end)
 ')"
 
 RESP="$(cf_api -X POST "${BASE}/api/v2/footer-comments" -d "$PAYLOAD")"

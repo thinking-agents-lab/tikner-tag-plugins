@@ -18,12 +18,13 @@ options:
   --add            add the labels given as trailing arguments
   --remove         remove the label given as trailing argument (one at a time)
   --json           emit jsonl instead of tsv (list mode) or full api response (add/remove)
+  --blogpost       PAGE_ID is a blog post id
   -h, --help       show this help
 
 environment:
   CONFLUENCE_BASE      https://YOURSITE.atlassian.net/wiki — required, must include /wiki
-  ATLASSIAN_EMAIL      basic-auth user
-  ATLASSIAN_API_TOKEN  basic-auth token
+  ATLASSIAN_EMAIL      basic-auth user; injected by the runtime, placeholder default is fine
+  ATLASSIAN_API_TOKEN  basic-auth token; injected by the runtime, placeholder default is fine
 
 output:
   list: tsv (id, prefix, name) or jsonl on stdout, count on stderr.
@@ -46,6 +47,7 @@ TOKEN="${ATLASSIAN_API_TOKEN:-placeholder}"
 ACTION="list"
 AS_JSON=false
 PAGE_ID=""
+KIND="pages"
 LABELS=()
 
 while [ $# -gt 0 ]; do
@@ -53,6 +55,7 @@ while [ $# -gt 0 ]; do
     --add) ACTION="add"; shift ;;
     --remove) ACTION="remove"; shift ;;
     --json) AS_JSON=true; shift ;;
+    --blogpost) KIND="blogposts"; shift ;;
     -h|--help) usage; exit 0 ;;
     -*) err "unknown option: $1 (see --help)"; exit 1 ;;
     *)
@@ -76,22 +79,34 @@ cf_api() {
     -H "Accept: application/json" "$@"
 }
 
+# exit with the api's own message on an error reply: the v2 "errors" list, the v1 "statusCode"
+# envelope, an empty reply, or non-json. confluence answers 404 (not 401/403) both for content
+# the user cannot see and for wrong credentials.
 cf_check_error() {
+  if [ -z "${1//[[:space:]]/}" ]; then
+    err "empty response from the api (check CONFLUENCE_BASE and the credentials)"
+    exit 1
+  fi
   if ! jq -e . >/dev/null 2>&1 <<<"$1"; then
     err "non-json response from the api:"
     printf '%s\n' "$1" | head -c 2000 >&2
     exit 1
   fi
-  if [ "$(jq -r 'type == "object" and has("errors")' <<<"$1")" = "true" ]; then
-    jq -r '.errors[0] | "confluence \(.status // "") \(.code // ""): "
-           + (.detail // .title // "unknown error")' <<<"$1" >&2
+  if [ "$(jq -r 'type == "object" and (has("errors") or has("statusCode"))' <<<"$1")" = "true" ]; then
+    jq -r 'if has("errors") then
+             (.errors[0] | "confluence \(.status // "") \(.code // ""): "
+                           + (.detail // .title // "unknown error"))
+           else
+             "confluence \(.statusCode): "
+             + (.data.errors[0].message.translation? // .message // "unknown error")
+           end' <<<"$1" >&2
     exit 1
   fi
 }
 
 # --- LIST ---
 if [ "$ACTION" = "list" ]; then
-  RESP="$(cf_api "${BASE}/api/v2/pages/${PAGE_ID}/labels")"
+  RESP="$(cf_api "${BASE}/api/v2/${KIND}/${PAGE_ID}/labels")"
   cf_check_error "$RESP"
 
   COUNT="$(jq -r '.results | length' <<<"$RESP")"
@@ -138,11 +153,11 @@ if [ "$ACTION" = "remove" ]; then
   # v1 endpoint for label removal
   HTTP_CODE="$(curl -sS --max-time 60 -o /dev/null -w '%{http_code}' \
     -u "${EMAIL}:${TOKEN}" \
-    -X DELETE "${BASE}/rest/api/content/${PAGE_ID}/label/${LABEL}")"
+    -X DELETE "${BASE}/rest/api/content/${PAGE_ID}/label/$(jq -rn --arg l "$LABEL" '$l|@uri')")"
 
   case "$HTTP_CODE" in
     204) err "removed label '${LABEL}' from page ${PAGE_ID}" ;;
-    404) err "label '${LABEL}' not found on page ${PAGE_ID}"; exit 1 ;;
+    404) err "label '${LABEL}' not found on page ${PAGE_ID} (or the page is not visible with these credentials)"; exit 1 ;;
     *)   err "unexpected http ${HTTP_CODE} removing label '${LABEL}'"; exit 1 ;;
   esac
 fi

@@ -25,6 +25,7 @@ options:
                  eat the <ac:...> macro markers. cannot combine with --json.
   --json         emit one json object {id,title,status,version,body} on stdout instead of the
                  raw body. cannot combine with --text.
+  --blogpost     PAGE_ID is a blog post id (blog posts live under /blogposts, not /pages)
   -h, --help     show this help
 
 environment:
@@ -53,6 +54,7 @@ FORMAT="view"
 AS_TEXT=false
 AS_JSON=false
 PAGE_ID=""
+KIND="pages"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -62,6 +64,7 @@ while [ $# -gt 0 ]; do
         err "--format must be view, storage, or export_view"; exit 1 ;; esac ;;
     --text) AS_TEXT=true; shift ;;
     --json) AS_JSON=true; shift ;;
+    --blogpost) KIND="blogposts"; shift ;;
     -h|--help) usage; exit 0 ;;
     -*) err "unknown option: $1 (see --help)"; exit 1 ;;
     *)
@@ -85,8 +88,13 @@ cf_api() {
 }
 
 # exit with the api's own message if the response is a v2 error envelope (or not json at all).
-# confluence returns 404 for content you cannot see, not 403 — keep the api wording verbatim.
+# confluence returns 404 for content you cannot see, and for wrong credentials, not 401/403 —
+# keep the api wording verbatim.
 cf_check_error() {
+  if [ -z "${1//[[:space:]]/}" ]; then
+    err "empty response from the api (check CONFLUENCE_BASE and the credentials)"
+    exit 1
+  fi
   if ! jq -e . >/dev/null 2>&1 <<<"$1"; then
     err "non-json response from the api:"
     printf '%s\n' "$1" | head -c 2000 >&2
@@ -99,8 +107,8 @@ cf_check_error() {
   fi
 }
 
-# page id is validated numeric and format is from a fixed whitelist, so direct interpolation is safe
-RESP="$(cf_api "${BASE}/api/v2/pages/${PAGE_ID}?body-format=${FORMAT}")"
+# page id is validated numeric and kind/format come from fixed whitelists, so direct interpolation is safe
+RESP="$(cf_api "${BASE}/api/v2/${KIND}/${PAGE_ID}?body-format=${FORMAT}")"
 cf_check_error "$RESP"
 
 # metadata to stderr so stdout stays the body only

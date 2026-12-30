@@ -14,6 +14,7 @@ usage() {
 usage:
   write_page.sh --page ID    [--title T] [mode] [body] [--message M]   # update an existing page
   write_page.sh --space KEY  --title T [--parent ID] [body]            # create a new page
+  add --blogpost to either form to update or create a blog post instead of a page
 
 body (storage xhtml by default; one of):
   --body-file PATH           read the body from PATH
@@ -31,6 +32,8 @@ options:
   --parent ID                numeric id of the parent page (create only; omit for space homepage)
   --representation FMT       body representation: storage (default) or atlas_doc_format
   --message MSG              version message recorded on the new revision (update only)
+  --blogpost                 work on a blog post: --page takes a blog post id, --space creates
+                             a blog post (blog posts have no parent, so no --parent)
   -h, --help                 show this help
 
 environment:
@@ -57,6 +60,7 @@ EMAIL="${ATLASSIAN_EMAIL:-placeholder}"
 TOKEN="${ATLASSIAN_API_TOKEN:-placeholder}"
 
 PAGE_ID=""
+KIND="pages"
 SPACE_KEY=""
 TITLE=""
 PARENT_ID=""
@@ -99,6 +103,7 @@ while [ $# -gt 0 ]; do
     --prepend) MODE="prepend"; shift ;;
     --replace) MODE="replace"; shift ;;
     --message) MESSAGE="${2:-}"; shift 2 ;;
+    --blogpost) KIND="blogposts"; shift ;;
     -h|--help) usage; exit 0 ;;
     -*) err "unknown option: $1 (see --help)"; exit 1 ;;
     *) err "unexpected argument: $1 (see --help)"; exit 1 ;;
@@ -116,6 +121,9 @@ if [ -z "$PAGE_ID" ] && [ -z "$SPACE_KEY" ]; then
 fi
 if [ -n "$SPACE_KEY" ] && [ -z "$TITLE" ]; then
   err "--space requires --title"; exit 1
+fi
+if [ "$KIND" = "blogposts" ] && [ -n "$PARENT_ID" ]; then
+  err "--parent does not apply to blog posts"; exit 1
 fi
 if [ -n "$SPACE_KEY" ] && [ "$MODE" != "replace" ]; then
   err "--append/--prepend only apply when updating (--page)"; exit 1
@@ -156,7 +164,7 @@ cf_print_error() {
     jq -r --arg c "$RESP_CODE" \
       '"confluence \($c): " +
        ( .errors[0].detail? // .errors[0].title?
-         // .message? // (. | tostring) )' <<<"$RESP_BODY" >&2
+         // .data.errors[0].message.translation? // .message? // (. | tostring) )' <<<"$RESP_BODY" >&2
   else
     err "confluence ${RESP_CODE}:"
     printf '%s\n' "$RESP_BODY" | head -c 1000 >&2
@@ -184,10 +192,13 @@ if [ -n "$SPACE_KEY" ]; then
       body: {representation: $repr, value: $body}}
      + (if $parent != "" then {parentId: $parent} else {} end)')"
 
-  cf_req POST "${BASE}/api/v2/pages" "$REQ"
+  cf_req POST "${BASE}/api/v2/${KIND}" "$REQ"
   if [ "$RESP_CODE" -ge 300 ]; then
     if [ "$RESP_CODE" = "400" ] && grep -qi 'title already exists' <<<"$RESP_BODY"; then
       err "400 on create — a page titled '${TITLE}' already exists in this space"
+    fi
+    if [ "$RESP_CODE" = "400" ] && grep -qi 'content with type blogpost' <<<"$RESP_BODY"; then
+      err "400 on create — blogs may be turned off in this space (space settings, features)"
     fi
     cf_print_error; exit 1
   fi
@@ -199,7 +210,7 @@ fi
 # ---- update ----------------------------------------------------------------------------------
 # read_current — populate CUR_VER, CUR_TITLE and (when appending/prepending) CUR_BODY
 read_current() {
-  local url="${BASE}/api/v2/pages/${PAGE_ID}"
+  local url="${BASE}/api/v2/${KIND}/${PAGE_ID}"
   if [ "$MODE" != "replace" ]; then url="${url}?body-format=storage"; fi
   cf_req GET "$url"
   if [ "$RESP_CODE" -ge 300 ]; then
@@ -230,7 +241,7 @@ while :; do
                      elif $mode == "prepend" then ($new + $cur)
                      else $new end)}}')"
 
-  cf_req PUT "${BASE}/api/v2/pages/${PAGE_ID}" "$REQ"
+  cf_req PUT "${BASE}/api/v2/${KIND}/${PAGE_ID}" "$REQ"
   if [ "$RESP_CODE" -lt 300 ]; then break; fi
   if [ "$RESP_CODE" = "409" ] && [ "$ATTEMPT" -lt 2 ]; then
     err "409 conflict (version race) — re-reading and retrying once"
