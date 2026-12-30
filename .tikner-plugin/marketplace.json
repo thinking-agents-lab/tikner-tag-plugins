@@ -51,7 +51,7 @@
       "name": "jira",
       "displayName": "Jira",
       "source": "./jira",
-      "description": "Access Jira issues, sprints, and comments — search with JQL, create, and transition issues.",
+      "description": "Access Jira issues, projects, boards, sprints, and comments — search with JQL, read, create, update, assign, and transition issues.",
       "category": "project-management"
     },
     {
