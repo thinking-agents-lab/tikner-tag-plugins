@@ -98,13 +98,17 @@ cf_api() {
 
 # exit with the api's own message if the response is a v1 error envelope (or not json at all)
 cf_check_error() {
+  if [ -z "${1//[[:space:]]/}" ]; then
+    err "empty response from the api (check CONFLUENCE_BASE and the credentials)"
+    exit 1
+  fi
   if ! jq -e . >/dev/null 2>&1 <<<"$1"; then
     err "non-json response from the api:"
     printf '%s\n' "$1" | head -c 2000 >&2
     exit 1
   fi
   if [ "$(jq -r 'type == "object" and has("statusCode")' <<<"$1")" = "true" ]; then
-    jq -r '"confluence error \(.statusCode // ""): \(.message // "unknown error")"' <<<"$1" >&2
+    jq -r '"confluence error \(.statusCode // ""): \(.data.errors[0].message.translation? // .message // "unknown error")"' <<<"$1" >&2
     exit 1
   fi
 }

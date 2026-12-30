@@ -23,7 +23,7 @@
       "name": "confluence",
       "displayName": "Confluence",
       "source": "./confluence",
-      "description": "Access Confluence pages, spaces, and comments — search, read, create, and update content.",
+      "description": "Access Confluence pages, blog posts, comments, attachments, and labels — search, read, create, update, comment, and attach files.",
       "category": "project-management"
     },
     {
