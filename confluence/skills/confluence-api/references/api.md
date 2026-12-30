@@ -37,7 +37,7 @@ answers `409`: read the page again and retry.
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/api/v2/pages/{id}/footer-comments?body-format=storage` | comments at the bottom of the page |
+| GET | `/api/v2/pages/{id}/footer-comments?body-format=storage` | comments at the bottom of the page (`storage` or `atlas_doc_format`; `view` is refused with 400) |
 | GET | `/api/v2/pages/{id}/inline-comments?body-format=storage` | comments pinned to text; `resolutionStatus` is `open`, `resolved` or `reopened` |
 | GET | `/api/v2/footer-comments/{id}/children` | replies (same for inline-comments) |
 | POST | `/api/v2/footer-comments` | `{pageId \| blogPostId \| parentCommentId, body:{representation:"storage", value}}` |
