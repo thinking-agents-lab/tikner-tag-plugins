@@ -1,6 +1,6 @@
 {
   "name": "confluence",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Access Confluence pages, blog posts, comments, attachments, and labels — search, read, create, update, comment, and attach files.",
   "author": { "name": "Thinking Agents Lab" },
   "homepage": "https://github.com/thinking-agents-lab/tikner-tag-plugins"
