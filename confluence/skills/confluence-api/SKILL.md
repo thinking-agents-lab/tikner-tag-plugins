@@ -33,7 +33,7 @@ search for it with `cql_search.sh`.
 | Read a page (`--blogpost` for a blog post) | `read_page.sh [--text \| --format storage] ID` |
 | Create a page or blog post | `write_page.sh --space KEY --title T [--parent ID] --body XHTML` (or `--body-file F`) |
 | Update a page or blog post | `write_page.sh --page ID [--append \| --prepend \| --replace] --body XHTML` (or `--body-file F`) |
-| List comments, with their status (open, resolved, reopened) and the words an inline comment is on | `get_comments.sh [--type footer\|inline] ID` |
+| List comments, with their author, their status (open, resolved, reopened) and the words an inline comment is on | `get_comments.sh [--type footer\|inline] ID` |
 | Add a comment at the bottom of a page | `add_comment.sh ID 'text'` |
 | Reply to a comment | `add_comment.sh --parent COMMENT_ID ID 'text'` |
 | Comment on a passage of the page | `add_inline_comment.sh --text 'words on the page' ID 'text'` |

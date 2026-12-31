@@ -29,10 +29,11 @@ environment:
   ATLASSIAN_API_TOKEN  basic-auth token; injected by the runtime, placeholder default is fine
 
 output:
-  tsv (id, type, status, authorId, created, selection, bodyExcerpt) by default, or jsonl with
-  --json. status is open, resolved or reopened; selection is the words an inline comment is
-  pinned to (empty for a footer comment); the excerpt is text, entities decoded, while --json
-  keeps the body as confluence stores it.
+  tsv (id, type, status, authorId, author, created, selection, bodyExcerpt) by default, or
+  jsonl with --json. status is open, resolved or reopened; author is the author's display name
+  (empty when confluence does not give it, as for a deleted account); selection is the words an
+  inline comment is pinned to (empty for a footer comment); the excerpt is text, entities
+  decoded, while --json keeps the body as confluence stores it.
   count goes to stderr.
 
 exit codes:
@@ -154,6 +155,28 @@ ENTITIES='{
   "lang":9001, "rang":9002, "loz":9674, "spades":9824, "clubs":9827, "hearts":9829, "diams":9830
 }'
 
+# NAMES maps an author's account id to the display name: each id is asked once, a hundred per
+# request. a failed lookup leaves the names empty and the list goes on: names are a help, the
+# ids are the comments' own.
+NAMES='{}'
+
+learn_names() {
+  local ids query resp
+  ids="$(jq -r --argjson names "$NAMES" '[.results[]?.version.authorId // empty] | unique
+                                          | map(select($names[.] == null)) | .[]' <<<"$1")"
+  [ -n "$ids" ] || return 0
+  while IFS= read -r chunk; do
+    query="$(jq -rn --argjson ids "$chunk" '$ids | map("accountId=" + @uri) | join("&")')"
+    resp="$(cf_api "${BASE}/rest/api/user/bulk?${query}&limit=100" 2>/dev/null || true)"
+    if jq -e '.results | type == "array"' >/dev/null 2>&1 <<<"$resp"; then
+      NAMES="$(jq -c --argjson names "$NAMES" --argjson ids "$chunk" \
+        '$names + ($ids | map({(.): ""}) | add) + ([.results[] | {(.accountId): (.displayName // "")}] | add // {})' <<<"$resp")"
+    else
+      NAMES="$(jq -cn --argjson names "$NAMES" --argjson ids "$chunk" '$names + ($ids | map({(.): ""}) | add)')"
+    fi
+  done < <(jq -Rn -c '[inputs] | . as $all | range(0; length; 100) | $all[.:. + 100]' <<<"$ids")
+}
+
 # TYPE is "footer" or "inline" sets the endpoint and tags each result.
 
 fetch_comments() {
@@ -184,17 +207,21 @@ fetch_comments() {
       if [ "$count" -gt "$remaining" ]; then take="$remaining"; fi
     fi
 
+    learn_names "$resp"
+
     if [ "$AS_JSON" = true ]; then
-      jq -c --argjson take "$take" --arg fmt "$BODY_FORMAT" --arg ctype "$type" '
+      jq -c --argjson take "$take" --arg fmt "$BODY_FORMAT" --arg ctype "$type" --argjson names "$NAMES" '
         .results[:$take][]?
         | {id, type: $ctype, status: (.resolutionStatus // ""), authorId: (.version.authorId // ""),
+           author: ($names[.version.authorId // ""] // ""),
            created: (.version.createdAt // ""),
            selection: (.properties.inlineOriginalSelection // .properties["inline-original-selection"] // ""),
            body: (.body[$fmt].value // "")}' <<<"$resp"
     else
       # the excerpt is text: tags stripped, entities decoded (&eacute; &#233; &#xE9; -> é) in one
       # pass, so &amp;lt; stays the text &lt;. an unknown name is left as it is.
-      jq -r --argjson take "$take" --arg fmt "$BODY_FORMAT" --arg ctype "$type" --argjson ent "$ENTITIES" '
+      jq -r --argjson take "$take" --arg fmt "$BODY_FORMAT" --arg ctype "$type" --argjson ent "$ENTITIES" \
+        --argjson names "$NAMES" '
         def code: if startswith("#x") or startswith("#X")
                   then .[2:] | ascii_downcase | explode
                        | reduce .[] as $d (0; . * 16 + (if $d >= 97 then $d - 87 else $d - 48 end))
@@ -205,7 +232,8 @@ fetch_comments() {
                           | if $c > 0 and $c <= 1114111 and ($c < 55296 or $c > 57343)
                             then [$c] | implode else "&" + .n + ";" end);
         .results[:$take][]?
-        | [(.id // ""), $ctype, (.resolutionStatus // ""), (.version.authorId // ""), (.version.createdAt // ""),
+        | [(.id // ""), $ctype, (.resolutionStatus // ""), (.version.authorId // ""),
+           ($names[.version.authorId // ""] // ""), (.version.createdAt // ""),
            (.properties.inlineOriginalSelection // .properties["inline-original-selection"] // ""),
            ((.body[$fmt].value // "") | gsub("<[^>]*>"; "") | decoded | .[:120])]
         | @tsv' <<<"$resp"
@@ -221,7 +249,7 @@ fetch_comments() {
 }
 
 if [ "$AS_JSON" = false ]; then
-  printf 'id\ttype\tstatus\tauthorId\tcreated\tselection\tbodyExcerpt\n'
+  printf 'id\ttype\tstatus\tauthorId\tauthor\tcreated\tselection\tbodyExcerpt\n'
 fi
 
 FETCHED=0
